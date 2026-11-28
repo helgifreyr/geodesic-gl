@@ -1,3 +1,6 @@
+// LICENSING NOTE: this file is derived from FANTASY (GPL-3.0,
+// https://github.com/pierrechristian/FANTASY), so its MIT license is being
+// sorted out with the authors. See "License" in README.md.
 #ifndef GEODESIC_GL_DUAL_H
 #define GEODESIC_GL_DUAL_H
 // Forward-mode dual numbers (value f, derivative s) in double precision.

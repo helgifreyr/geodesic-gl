@@ -1,3 +1,6 @@
+// LICENSING NOTE: this file is derived from FANTASY (GPL-3.0,
+// https://github.com/pierrechristian/FANTASY), so its MIT license is being
+// sorted out with the authors. See "License" in README.md.
 #include "dual.h"
 
 Dual dual_create(double first, double second) {

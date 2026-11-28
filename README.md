@@ -196,4 +196,12 @@ set the controls; `ui=0` hides them.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE), with one open question:
+
+`glsl/tao.glsl` and `glsl/dual.glsl` (and their C counterparts `c/dual.*` and the
+Tao functions in `c/geodesic.c`) are derived from code ported from
+[FANTASY](https://github.com/pierrechristian/FANTASY), which is licensed GPL-3.0.
+We're asking FANTASY's authors whether they're happy for this GLSL port to be MIT.
+Until that's settled, treat those files as possibly GPL-3.0. The rest of the
+library (`geodesic.glsl`, `rk45.glsl`, the metrics, the demo, the rest of `c/`
+and the tests) was written independently and is MIT.

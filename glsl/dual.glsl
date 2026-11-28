@@ -1,5 +1,8 @@
 #ifndef DUAL_GLSL
 #define DUAL_GLSL
+// LICENSING NOTE: this file is derived from FANTASY (GPL-3.0,
+// https://github.com/pierrechristian/FANTASY), so its MIT license is being
+// sorted out with the authors. See "License" in README.md.
 // Forward-mode dual numbers: Dual(f, s) carries a value f and its derivative s
 // with respect to one chosen input. Write a function once with these and the
 // derivative comes out exactly (to float rounding), with no finite differences.
