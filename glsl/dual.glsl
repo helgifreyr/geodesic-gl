@@ -3,6 +3,8 @@
 // Forward-mode dual numbers: Dual(f, s) carries a value f and its derivative s
 // with respect to one chosen input. Write a function once with these and the
 // derivative comes out exactly (to float rounding), with no finite differences.
+// Using dual numbers for metric derivatives follows FANTASY (P. Christian &
+// C.-k. Chan, ApJ 909, 67 (2021), arXiv:2010.02237).
 
 struct Dual {
     float f;

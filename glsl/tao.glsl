@@ -2,7 +2,9 @@
 #define TAO_GLSL
 // ---------------------------------------------------------------------------
 // Tao's explicit symplectic integrator for non-separable Hamiltonians
-// (M. Tao, Phys. Rev. E 94, 043303 (2016)). Needs geodesic.glsl.
+// (M. Tao, Phys. Rev. E 94, 043303 (2016)), applied to geodesics of arbitrary
+// metrics as in FANTASY (P. Christian & C.-k. Chan, ApJ 909, 67 (2021),
+// arXiv:2010.02237). Needs geodesic.glsl.
 //
 // H = 1/2 g^{mu nu}(q) p_mu p_nu mixes q and p, so ordinary leapfrog doesn't
 // apply. Tao doubles phase space to (q1, p1, q2, p2) with

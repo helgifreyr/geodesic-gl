@@ -24,6 +24,12 @@ the integrators.
 |---|---|---|
 | ![](images/kerr.jpg) | ![](images/warp.jpg) | ![](images/pocket.jpg) |
 
+The method comes from **FANTASY** (Christian & Chan 2021, see
+[References](#references)). FANTASY introduced computing the
+metric derivatives by automatic differentiation, so you supply only the metric,
+together with Tao's symplectic integrator. geodesic-gl brings that approach to
+GPU shaders and adds an adaptive RK45 alongside Tao.
+
 Used by [Warp Journey](https://github.com/helgifreyr/warp-journey), a raytraced
 Alcubierre-drive trip.
 
@@ -171,6 +177,22 @@ runs `tests/test.c`:
 Browsers won't fetch shader files from `file://`: `make serve`, then open
 http://localhost:8000/demo/. URL parameters such as `?metric=kerr&integ=tao&spin=0.5`
 set the controls; `ui=0` hides them.
+
+## References
+
+- P. Christian and C.-k. Chan, *FANTASY: User-Friendly Symplectic Geodesic
+  Integrator for Arbitrary Metrics with Automatic Differentiation*,
+  ApJ **909**, 67 (2021), [doi:10.3847/1538-4357/abdc28](https://doi.org/10.3847/1538-4357/abdc28),
+  [arXiv:2010.02237](https://arxiv.org/abs/2010.02237). The source of the
+  method: Hamiltonian geodesics, dual-number autodiff of the metric, Tao's
+  integrator for arbitrary metrics.
+- M. Tao, *Explicit symplectic approximation of nonseparable Hamiltonians:
+  algorithm and long time performance*, Phys. Rev. E **94**, 043303 (2016),
+  [arXiv:1609.02212](https://arxiv.org/abs/1609.02212).
+- J. R. Dormand and P. J. Prince, *A family of embedded Runge-Kutta formulae*,
+  J. Comput. Appl. Math. **6**, 19 (1980).
+- M. Alcubierre, Class. Quantum Grav. **11**, L73 (1994), [arXiv:gr-qc/0009013](https://arxiv.org/abs/gr-qc/0009013).
+- C. Van Den Broeck, Class. Quantum Grav. **16**, 3973 (1999), [arXiv:gr-qc/9905084](https://arxiv.org/abs/gr-qc/9905084).
 
 ## License
 

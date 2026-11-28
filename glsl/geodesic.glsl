@@ -16,6 +16,10 @@
 // coordinate (t, x, y, z) with that coordinate's derivative seeded to 1. Time is
 // included, so metrics that change with time (a moving warp bubble) just work.
 //
+// The approach (geodesics from the Hamiltonian, metric derivatives by forward-mode
+// automatic differentiation, Tao's symplectic integrator) follows FANTASY:
+//   P. Christian & C.-k. Chan, ApJ 909, 67 (2021), arXiv:2010.02237.
+//
 // p is the covariant momentum (lower index). For light it can be rescaled freely
 // (p -> c p gives the same ray), which renormalise() uses.
 // ---------------------------------------------------------------------------

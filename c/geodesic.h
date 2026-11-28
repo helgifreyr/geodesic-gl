@@ -3,6 +3,9 @@
 // geodesic-gl CPU reference: the same algorithms as glsl/geodesic.glsl,
 // glsl/rk45.glsl and glsl/tao.glsl, in double precision. Use it to test a
 // metric before putting it on the GPU, and as ground truth for the shader.
+// The approach (geodesics from the Hamiltonian, metric derivatives by forward-mode
+// automatic differentiation, Tao's symplectic integrator) follows FANTASY:
+//   P. Christian & C.-k. Chan, ApJ 909, 67 (2021), arXiv:2010.02237.
 #include "dual.h"
 
 // A metric: the inverse metric g^{mu nu} at the event q, packed symmetric
