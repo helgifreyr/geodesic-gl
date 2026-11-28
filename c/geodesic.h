@@ -29,8 +29,8 @@ double geo_rk45_next_h(double h, double err);
 // convenience: one accepted step, adapting *h; returns the step actually taken
 double geo_rk45_step(const GeoMetric* m, double q[4], double p[4], double* h, double tol);
 
-// Tao's symplectic integrator (two copies of phase space)
-typedef struct { double q1[4], p1[4], q2[4], p2[4]; } GeoTao;
+// Tao's symplectic integrator: (q, p) is the solution, (x, y) Tao's extra copy
+typedef struct { double q[4], p[4], x[4], y[4]; } GeoTao;
 void geo_tao_init(GeoTao* s, const double q[4], const double p[4]);
 void geo_tao_step2(const GeoMetric* m, GeoTao* s, double h, double omega);
 void geo_tao_step4(const GeoMetric* m, GeoTao* s, double h, double omega);

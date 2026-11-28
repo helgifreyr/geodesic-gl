@@ -47,13 +47,13 @@ static int captured(const GeoMetric* m, double q[4], double p[4], double rh, int
     double h = 0.05;
     GeoTao s; geo_tao_init(&s, q, p);
     for (int n = 0; n < 200000; n++) {
-        double* x = tao ? s.q1 : q;
+        double* x = tao ? s.q : q;
         double rr = sqrt(x[1]*x[1] + x[2]*x[2] + x[3]*x[3]);
         if (rr < rh) return 1;
         if (rr > 200) return 0;
         if (tao) geo_tao_step4(m, &s, 0.02, 10.0);
         else geo_rk45_step(m, q, p, &h, 1e-10);
-        if (maxdrift) *maxdrift = fmax(*maxdrift, fabs(tao ? geo_hamiltonian(m, s.q1, s.p1) : geo_hamiltonian(m, q, p)));
+        if (maxdrift) *maxdrift = fmax(*maxdrift, fabs(tao ? geo_hamiltonian(m, s.q, s.p) : geo_hamiltonian(m, q, p)));
     }
     return -1;
 }
@@ -156,7 +156,7 @@ int main(void) {
             double E0 = p[0], L0 = q[1] * p[2] - q[2] * p[1], h = 0.05;
             GeoTao s; geo_tao_init(&s, q, p);
             for (int n = 0; n < 200000; n++) {
-                double* x = tao ? s.q1 : q; double* pp = tao ? s.p1 : p;
+                double* x = tao ? s.q : q; double* pp = tao ? s.p : p;
                 if (sqrt(x[1]*x[1] + x[2]*x[2]) > 40) break;
                 if (tao) geo_tao_step4(&kerr, &s, 0.01, 10.0); else geo_rk45_step(&kerr, q, p, &h, 1e-10);
                 drift[tao][0] = fmax(drift[tao][0], fabs(pp[0] - E0));
@@ -178,11 +178,11 @@ int main(void) {
         GeoTao s; geo_tao_init(&s, q, p);
         double hT = 0, hR = 0, h = 0.1, lam = 0;
         while (lam < 200) {                  // ~ 3 orbits (it is unstable, so it may leave)
-            double r = sqrt(s.q1[1]*s.q1[1] + s.q1[2]*s.q1[2] + s.q1[3]*s.q1[3]);
+            double r = sqrt(s.q[1]*s.q[1] + s.q[2]*s.q[2] + s.q[3]*s.q[3]);
             if (r < 2.2 || r > 20) break;
             geo_tao_step4(&schw, &s, 0.05, 10.0);
             lam += 0.05;
-            hT = fmax(hT, fabs(geo_hamiltonian(&schw, s.q1, s.p1)));
+            hT = fmax(hT, fabs(geo_hamiltonian(&schw, s.q, s.p)));
         }
         double lr = 0;
         while (lr < 200 && sqrt(qr[1]*qr[1] + qr[2]*qr[2]) > 2.2 && sqrt(qr[1]*qr[1] + qr[2]*qr[2]) < 20) { lr += geo_rk45_step(&schw, qr, pr, &h, 1e-6); hR = fmax(hR, fabs(geo_hamiltonian(&schw, qr, pr))); }

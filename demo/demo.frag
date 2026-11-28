@@ -104,8 +104,8 @@ float hNext;
 bool step_ray(inout vec4 q, inout vec4 p, float hmax, inout float logs) {
 #ifdef INTEGRATOR_TAO
     tao_step4(ts, hmax, taoOmega * taoH / hmax);   // keep omega h fixed, or the copies separate
-    if (length(ts.p1.yzw) > 8.0) tao_rescale(ts, logs);
-    q = ts.q1; p = ts.p1;
+    if (length(ts.p.yzw) > 8.0) tao_rescale(ts, logs);
+    q = ts.q; p = ts.p;
     return true;
 #else
     float h = min(hNext, hmax);

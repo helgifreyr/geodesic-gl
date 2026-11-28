@@ -196,8 +196,9 @@ set the controls; `ui=0` hides them.
 
 ## License
 
-GPL-3.0, see [LICENSE](LICENSE). The Tao integrator and dual-number code
-(`glsl/tao.glsl`, `glsl/dual.glsl`, `c/dual.*` and the Tao functions in
-`c/geodesic.c`) are derived from [FANTASY](https://github.com/pierrechristian/FANTASY),
-which is GPL-3.0, so the library is too. Anything you distribute that includes
-geodesic-gl must be GPL-3.0 compatible.
+MIT, see [LICENSE](LICENSE).
+
+The method is FANTASY's (see [References](#references)), but no FANTASY code is
+used: the dual numbers are written from the textbook rules and the Tao integrator
+from Tao's paper. Earlier versions of this repo (up to commit `3d2205e`) contained
+code ported from FANTASY and are GPL-3.0, like FANTASY.

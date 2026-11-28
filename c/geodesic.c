@@ -122,39 +122,45 @@ double geo_rk45_step(const GeoMetric* m, double q[4], double p[4], double* h, do
     }
 }
 
-// ---- Tao --------------------------------------------------------------------------------
-// Derived from FANTASY (https://github.com/pierrechristian/FANTASY, GPL-3.0).
+// ---- Tao (Phys. Rev. E 94, 043303 (2016)), same notation as glsl/tao.glsl -----------------
 void geo_tao_init(GeoTao* s, const double q[4], const double p[4]) {
-    memcpy(s->q1, q, 32); memcpy(s->q2, q, 32); memcpy(s->p1, p, 32); memcpy(s->p2, p, 32);
+    for (int i = 0; i < 4; i++) { s->q[i] = s->x[i] = q[i]; s->p[i] = s->y[i] = p[i]; }
 }
-static void phi_a(const GeoMetric* m, GeoTao* s, double d) {
-    double dq[4], dp[4]; geo_rhs(m, s->q1, s->p2, dq, dp);
-    for (int i = 0; i < 4; i++) { s->p1[i] += d * dp[i]; s->q2[i] += d * dq[i]; }
+static void flow_a(const GeoMetric* m, GeoTao* s, double d) {      // H_A = H(q, y)
+    double dHdp[4], mdHdq[4];
+    geo_rhs(m, s->q, s->y, dHdp, mdHdq);
+    for (int i = 0; i < 4; i++) { s->p[i] += d * mdHdq[i]; s->x[i] += d * dHdp[i]; }
 }
-static void phi_b(const GeoMetric* m, GeoTao* s, double d) {
-    double dq[4], dp[4]; geo_rhs(m, s->q2, s->p1, dq, dp);
-    for (int i = 0; i < 4; i++) { s->p2[i] += d * dp[i]; s->q1[i] += d * dq[i]; }
+static void flow_b(const GeoMetric* m, GeoTao* s, double d) {      // H_B = H(x, p)
+    double dHdp[4], mdHdq[4];
+    geo_rhs(m, s->x, s->p, dHdp, mdHdq);
+    for (int i = 0; i < 4; i++) { s->q[i] += d * dHdp[i]; s->y[i] += d * mdHdq[i]; }
 }
-static void phi_c(GeoTao* s, double d, double omega) {
+static void flow_c(GeoTao* s, double d, double omega) {            // omega H_C: a rotation
     double c = cos(2 * omega * d), sn = sin(2 * omega * d);
     for (int i = 0; i < 4; i++) {
-        double qs = s->q1[i] + s->q2[i], qd = s->q1[i] - s->q2[i];
-        double ps = s->p1[i] + s->p2[i], pd = s->p1[i] - s->p2[i];
-        s->q1[i] = 0.5 * (qs + qd * c + pd * sn);
-        s->p1[i] = 0.5 * (ps + pd * c - qd * sn);
-        s->q2[i] = 0.5 * (qs - qd * c - pd * sn);
-        s->p2[i] = 0.5 * (ps - pd * c + qd * sn);
+        double mq = 0.5 * (s->q[i] + s->x[i]), mp = 0.5 * (s->p[i] + s->y[i]);
+        double dq = 0.5 * (s->q[i] - s->x[i]), dp = 0.5 * (s->p[i] - s->y[i]);
+        double rq = c * dq + sn * dp, rp = c * dp - sn * dq;
+        s->q[i] = mq + rq; s->x[i] = mq - rq;
+        s->p[i] = mp + rp; s->y[i] = mp - rp;
     }
 }
 void geo_tao_step2(const GeoMetric* m, GeoTao* s, double h, double omega) {
-    phi_a(m, s, 0.5 * h); phi_b(m, s, 0.5 * h); phi_c(s, h, omega); phi_b(m, s, 0.5 * h); phi_a(m, s, 0.5 * h);
-}
-void geo_tao_rescale(GeoTao* s, double* log_scale) {
-    double k = sqrt(s->p1[1]*s->p1[1] + s->p1[2]*s->p1[2] + s->p1[3]*s->p1[3]);
-    for (int i = 0; i < 4; i++) { s->p1[i] /= k; s->p2[i] /= k; }
-    *log_scale += log(k);
+    flow_a(m, s, 0.5 * h);
+    flow_b(m, s, 0.5 * h);
+    flow_c(s, h, omega);
+    flow_b(m, s, 0.5 * h);
+    flow_a(m, s, 0.5 * h);
 }
 void geo_tao_step4(const GeoMetric* m, GeoTao* s, double h, double omega) {
-    const double z1 = 1.3512071919596578, z0 = -1.7024143839193155;
-    geo_tao_step2(m, s, z1 * h, omega); geo_tao_step2(m, s, z0 * h, omega); geo_tao_step2(m, s, z1 * h, omega);
+    double g1 = 1.0 / (2.0 - cbrt(2.0)), g0 = 1.0 - 2.0 * g1;      // triple jump
+    geo_tao_step2(m, s, g1 * h, omega);
+    geo_tao_step2(m, s, g0 * h, omega);
+    geo_tao_step2(m, s, g1 * h, omega);
+}
+void geo_tao_rescale(GeoTao* s, double* log_scale) {
+    double k = sqrt(s->p[1]*s->p[1] + s->p[2]*s->p[2] + s->p[3]*s->p[3]);
+    for (int i = 0; i < 4; i++) { s->p[i] /= k; s->y[i] /= k; }
+    *log_scale += log(k);
 }

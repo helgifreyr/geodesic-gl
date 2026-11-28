@@ -10,7 +10,7 @@ else
 endif
 
 TEST = tests/test$(EXE)
-CSRC = c/dual.c c/geodesic.c c/metrics.c
+CSRC = c/geodesic.c c/metrics.c
 CHDR = c/dual.h c/geodesic.h c/metrics.h
 
 test: $(TEST)
