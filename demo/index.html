@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>geodesic-gl demo</title>
+<style>
+  :root { color-scheme: dark; --fg: #d8dde6; --dim: #8a93a3; --panel: rgba(12, 14, 20, 0.82); --accent: #7fb2ff; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--fg); font: 13px/1.45 system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  #ui { position: fixed; top: 12px; left: 12px; width: 270px; max-width: calc(100vw - 24px); box-sizing: border-box;
+        background: var(--panel); border: 1px solid #2a3040; border-radius: 8px; padding: 10px 12px; }
+  #ui h1 { font-size: 14px; margin: 0 0 6px; }
+  #ui h1 a { color: var(--accent); text-decoration: none; }
+  label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0; }
+  label span.v { color: var(--dim); min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+  select, input[type=range] { flex: 1; min-width: 0; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; margin: 6px 0; }
+  .row label { margin: 0; }
+  #note { color: var(--dim); margin-top: 8px; font-size: 12px; }
+  #stat { position: fixed; right: 12px; bottom: 10px; color: var(--dim); font-size: 12px; }
+  #err { position: fixed; inset: 20% 10% auto 10%; white-space: pre-wrap; color: #ff9a9a; background: #200; padding: 12px; display: none; font: 12px monospace; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <h1><a href="https://github.com/helgifreyr/geodesic-gl">geodesic-gl</a> demo</h1>
+  <label>Spacetime <select id="metric">
+    <option value="schwarzschild">Schwarzschild black hole</option>
+    <option value="kerr" selected>Kerr (spinning) black hole</option>
+    <option value="alcubierre">Alcubierre warp bubble</option>
+  </select></label>
+  <div class="row">
+    <label><input type="radio" name="integ" value="rk45" checked> RK45</label>
+    <label><input type="radio" name="integ" value="tao"> Tao symplectic</label>
+  </div>
+  <div id="bhOpts">
+    <label>Spin a/M <input id="spin" type="range" min="0" max="0.998" step="0.002" value="0.9"><span class="v" id="spinV"></span></label>
+    <label><input id="disk" type="checkbox" checked> Disk (a pattern, not physics)</label>
+  </div>
+  <div id="warpOpts" class="hide">
+    <label>Speed v/c <input id="speed" type="range" min="0" max="4" step="0.05" value="2"><span class="v" id="speedV"></span></label>
+    <label>Pocket 1+&alpha; <input id="pocket" type="range" min="0" max="8" step="0.1" value="0"><span class="v" id="pocketV"></span></label>
+  </div>
+  <label><input id="grid" type="checkbox"> Sky grid</label>
+  <label>Render scale <input id="scale" type="range" min="0.25" max="1" step="0.05" value="0.5"><span class="v" id="scaleV"></span></label>
+  <div id="note"></div>
+</div>
+<div id="stat"></div>
+<div id="err"></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("c");
+const gl = canvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true });
+const err = msg => { $("err").textContent = msg; $("err").style.display = "block"; };
+if (!gl) err("This demo needs WebGL2.");
+
+// ---- shader sources: fetch once, resolve #include "name" from these folders ----------------
+const DIRS = ["../glsl/", "../metrics/", "./"];
+const cache = {};
+async function fetchShader(name) {
+  if (cache[name] !== undefined) return cache[name];
+  for (const d of DIRS) {
+    const r = await fetch(d + name);
+    if (r.ok) return (cache[name] = await r.text());
+  }
+  throw new Error("shader not found: " + name);
+}
+async function resolve(src, seen = new Set()) {
+  const out = [];
+  for (const line of src.split("\n")) {
+    const m = line.match(/^\s*#include\s+"([^"]+)"/);
+    if (!m) { out.push(line); continue; }
+    if (seen.has(m[1])) continue;
+    seen.add(m[1]);
+    out.push(await resolve(await fetchShader(m[1]), seen));
+  }
+  return out.join("\n");
+}
+
+const VERT = `#version 300 es
+void main() { vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0); gl_Position = vec4(p, 0.0, 1.0); }`;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const programs = {};
+async function program(metric, integ) {
+  const key = metric + "/" + integ;
+  if (programs[key]) return programs[key];
+  const kind = metric === "alcubierre" ? "WARP" : "BLACK_HOLE";
+  let body = (await fetchShader("demo.frag")).replace("#include METRIC_FILE", `#include "${metric}.glsl"`);
+  const src = `#version 300 es\n#define ${kind}\n${integ === "tao" ? "#define INTEGRATOR_TAO\n" : ""}` + await resolve(body);
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, src));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const loc = {};
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(p, i); loc[u.name] = gl.getUniformLocation(p, u.name); }
+  return (programs[key] = { p, loc });
+}
+
+// ---- state and controls -------------------------------------------------------------------------
+const q = new URLSearchParams(location.search);
+const state = { yaw: 0.6, pitch: 0.12, dist: 26, wyaw: 0.5, wpitch: 0.05, fov: 70 };
+if (q.get("metric")) $("metric").value = q.get("metric");
+if (q.get("integ")) document.querySelector(`input[value=${q.get("integ")}]`).checked = true;
+for (const k of ["spin", "speed", "pocket", "scale"]) if (q.get(k)) $(k).value = q.get(k);
+if (q.get("grid")) $("grid").checked = q.get("grid") === "1";
+for (const k of ["yaw", "pitch", "dist", "wyaw", "wpitch"]) if (q.get(k)) state[k] = parseFloat(q.get(k));
+
+let dirty = true;
+const notes = {
+  schwarzschild: "Light passing closer than 3√3 M falls in, so the shadow is 2.6× the horizon's size. The disk's far side shows above and below the hole.",
+  kerr: "The spin drags light around: the shadow flattens on the side moving toward you. Spin axis is vertical.",
+  alcubierre: "You ride in the bubble's flat middle, travelling along +x. Above light speed the sky ahead crowds into the nose and turns blue; behind goes dark. The pocket (Van Den Broeck) makes the inside bigger than the outside.",
+};
+function syncUI() {
+  const m = $("metric").value, integ = document.querySelector("input[name=integ]:checked").value;
+  $("bhOpts").classList.toggle("hide", m === "alcubierre");
+  $("warpOpts").classList.toggle("hide", m !== "alcubierre");
+  $("spin").disabled = m === "schwarzschild";
+  $("spinV").textContent = (+$("spin").value).toFixed(3);
+  $("speedV").textContent = (+$("speed").value).toFixed(2);
+  $("pocketV").textContent = +$("pocket").value ? (1 + +$("pocket").value).toFixed(1) + "×" : "off";
+  $("scaleV").textContent = Math.round(100 * $("scale").value) + "%";
+  let note = notes[m];
+  if (integ === "tao" && m === "alcubierre" && +$("speed").value > 1)
+    note += " Tao's integrator breaks down above light speed (its two copies of the ray separate): that's why RK45 is the default.";
+  $("note").textContent = note;
+  dirty = true;
+}
+document.querySelectorAll("#ui input, #ui select").forEach(e => e.addEventListener("input", syncUI));
+syncUI();
+
+let drag = null;
+canvas.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointerup", () => drag = null);
+canvas.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const dx = (e.clientX - drag[0]) * 0.005, dy = (e.clientY - drag[1]) * 0.005;
+  drag = [e.clientX, e.clientY];
+  if ($("metric").value === "alcubierre") { state.wyaw -= dx; state.wpitch = Math.max(-1.5, Math.min(1.5, state.wpitch + dy)); }
+  else { state.yaw -= dx; state.pitch = Math.max(-1.5, Math.min(1.5, state.pitch + dy)); }
+  dirty = true;
+});
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const f = Math.pow(1.1, Math.sign(e.deltaY));
+  if ($("metric").value === "alcubierre") state.fov = Math.max(20, Math.min(120, state.fov * f));
+  else state.dist = Math.max(4, Math.min(80, state.dist * f));
+  dirty = true;
+}, { passive: false });
+
+// ---- render ------------------------------------------------------------------------------------
+const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
+const cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+let busy = false, last = 0, frames = 0, fpsT = performance.now();
+
+async function frame() {
+  requestAnimationFrame(frame);
+  if (busy) return;
+  const scale = +$("scale").value;
+  const w = Math.max(1, Math.round(innerWidth * devicePixelRatio * scale)), h = Math.max(1, Math.round(innerHeight * devicePixelRatio * scale));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; dirty = true; }
+  if (!dirty) return;
+  dirty = false;
+  const metric = $("metric").value, integ = document.querySelector("input[name=integ]:checked").value;
+  let prog;
+  try { busy = true; prog = await program(metric, integ); } catch (e) { err(String(e.message || e)); return; } finally { busy = false; }
+  const { p, loc } = prog;
+  gl.viewport(0, 0, w, h);
+  gl.useProgram(p);
+  const set1 = (n, v) => loc[n] && gl.uniform1f(loc[n], v);
+  let pos, fwd, up0;
+  if (metric === "alcubierre") {
+    pos = [0, 0.35, 0.1];   // a little off the centre: rays leaving the exact centre are all radial
+    fwd = [Math.cos(state.wpitch) * Math.cos(state.wyaw), Math.cos(state.wpitch) * Math.sin(state.wyaw), Math.sin(state.wpitch)];
+  } else {
+    pos = [state.dist * Math.cos(state.pitch) * Math.cos(state.yaw), state.dist * Math.cos(state.pitch) * Math.sin(state.yaw), state.dist * Math.sin(state.pitch)];
+    fwd = norm(pos.map(x => -x));
+  }
+  up0 = [0, 0, 1];
+  const right = norm(cross(fwd, up0)), up = cross(right, fwd);
+  gl.uniform2f(loc.resolution, w, h);
+  gl.uniform3fv(loc.camPos, pos); gl.uniform3fv(loc.camFwd, fwd); gl.uniform3fv(loc.camRight, right); gl.uniform3fv(loc.camUp, up);
+  set1("tanHalfFov", Math.tan((metric === "alcubierre" ? state.fov : 50) * Math.PI / 360));
+  loc.maxSteps && gl.uniform1i(loc.maxSteps, metric === "alcubierre" ? 1500 : 2500);
+  set1("tol", 1e-4); set1("taoH", 0.03); set1("taoOmega", 5.0);
+  set1("diskOn", $("disk").checked ? 1 : 0); set1("gridOn", $("grid").checked ? 1 : 0); set1("exposure", 1.0);
+  set1("bh_M", 1.0); set1("bh_a", metric === "kerr" ? +$("spin").value : 0.0);
+  const v = +$("speed").value, alpha = +$("pocket").value;
+  set1("alc_v", v); set1("alc_R", 2.2); set1("alc_sigma", 6.0);
+  set1("vdb_alpha", alpha); set1("vdb_R", 0.75); set1("vdb_D", 0.75); set1("vdb_n", 80.0);
+  const t0 = performance.now();
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  frames++;
+  if (t0 - fpsT > 500) { $("stat").textContent = `${w}×${h}  ${metric} / ${integ}`; fpsT = t0; }
+}
+requestAnimationFrame(frame);
+addEventListener("resize", () => dirty = true);
+</script>
+</body>
+</html>

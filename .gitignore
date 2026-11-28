@@ -1,0 +1,4 @@
+tests/test
+tests/test.exe
+*.o
+*.stackdump
