@@ -174,4 +174,4 @@ set the controls; `ui=0` hides them.
 
 ## License
 
-TBD.
+MIT, see [LICENSE](LICENSE).
