@@ -19,7 +19,7 @@
 //
 // omega couples the copies. Tao asks for omega h << 1 but omega large enough to
 // hold the copies together; around a mass M = 1, h = 0.01-0.05 with omega = 10
-// conserved energy 10-100x better than omega = 1 in tests/test.c. Watch for
+// gave a 7-20x smaller energy error than omega = 1 for a Schwarzschild ray. Watch for
 // resonances: some (h, omega, metric) combinations blow up, so test yours.
 // Varying h between steps breaks the symplectic property; doing it only far
 // from the mass (where nothing much happens) is a fine compromise.

@@ -116,6 +116,7 @@ if (q.get("metric")) $("metric").value = q.get("metric");
 if (q.get("integ")) document.querySelector(`input[value=${q.get("integ")}]`).checked = true;
 for (const k of ["spin", "speed", "pocket", "scale"]) if (q.get(k)) $(k).value = q.get(k);
 if (q.get("grid")) $("grid").checked = q.get("grid") === "1";
+if (q.get("ui") === "0") { $("ui").classList.add("hide"); $("stat").classList.add("hide"); }
 for (const k of ["yaw", "pitch", "dist", "wyaw", "wpitch"]) if (q.get(k)) state[k] = parseFloat(q.get(k));
 
 let dirty = true;
