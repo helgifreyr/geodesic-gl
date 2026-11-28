@@ -123,7 +123,7 @@ double geo_rk45_step(const GeoMetric* m, double q[4], double p[4], double* h, do
 }
 
 // ---- Tao --------------------------------------------------------------------------------
-// Derived from FANTASY (GPL-3.0): see the licensing note in README.md.
+// Derived from FANTASY (https://github.com/pierrechristian/FANTASY, GPL-3.0).
 void geo_tao_init(GeoTao* s, const double q[4], const double p[4]) {
     memcpy(s->q1, q, 32); memcpy(s->q2, q, 32); memcpy(s->p1, p, 32); memcpy(s->p2, p, 32);
 }
